@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lesson 07: Tests And Change Navigation</title>
+  <style>
+    body{margin:0;background:#f7f8fb;color:#172033;font:16px/1.58 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:920px;margin:0 auto;padding:42px 24px 64px}.box,section{border:1px solid #dbe2ec;background:#fff;border-radius:8px;padding:18px 20px;margin:18px 0}.goal{background:#eef8f1;border-color:#9ad1aa}a{color:#0b6bcb;font-weight:650}h1{margin:18px 0 8px;font-size:2rem;line-height:1.18}h2{margin-top:34px;font-size:1.25rem}.meta{color:#5f6c7b}pre{overflow:auto;background:#eef2f7;padding:16px;border-radius:8px;border:1px solid #dbe2ec}code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em}p code,li code{background:#eef2f7;border-radius:5px;padding:.08rem .3rem}li{margin:10px 0}@media (prefers-color-scheme:dark){body{background:#101419;color:#edf2f7}.box,section{background:#171c23;border-color:#2b3542}.goal{background:#13231a;border-color:#34764a}.meta{color:#a8b3c1}pre,p code,li code{background:#222b36}a{color:#7ab7ff}}
+  </style>
+</head>
+<body>
+  <main>
+    <a href="index.html">Back to lessons</a>
+    <h1>Lesson 07: Tests And Change Navigation</h1>
+    <p class="meta">Estimated time: 15 minutes</p>
+    <section class="goal"><strong>Goal:</strong> Learn how to choose the right test surface before changing this crate.</section>
+
+    <h2>1. Start From The Behavior Boundary</h2>
+    <p>This crate has many narrow unit tests and many integration-style tests. Pick the smallest test that proves the behavior you changed, then add a broader test if the change crosses a public protocol boundary.</p>
+    <pre><code>HTTP validation or response shape -> src/http/service/openai.rs tests or tests/http-service.rs
+Prompt formatting/tokenization     -> tests/preprocessor.rs and snapshot files
+Tool/reasoning parsing             -> tests/tool_choice.rs or tests/test_streaming_tool_parsers.rs
+Backend stop/decoding behavior     -> src/backend.rs tests and streaming usage tests
+KV routing                         -> src/kv_router.rs tests and benches when performance matters</code></pre>
+
+    <h2>2. In-File Tests Are Often The First Stop</h2>
+    <p><code>src/http/service/openai.rs</code> has a large in-file test module for validation and stream event conversion. <code>src/preprocessor.rs</code> has targeted tests for parser flags, image URL hashing, and related helpers. <code>src/backend.rs</code> has focused tests around backend decode behavior.</p>
+
+    <h2>3. Snapshot Tests Lock Protocol Shape</h2>
+    <p>The <code>tests/snapshots</code> directory is a clue: request and preprocessor behavior is often golden-filed. When a change updates prompt formatting or JSON shape intentionally, expect snapshot updates. When it changes unexpectedly, assume you found a regression until proven otherwise.</p>
+
+    <h2>4. Integration Tests Exercise The Pipeline</h2>
+    <p><code>tests/http-service.rs</code> builds stub engines and real HTTP service paths. This is useful when validating cancellation, metrics, request IDs, SSE behavior, and whether the edge service folds or streams responses correctly.</p>
+
+    <h2>5. Navigation Commands</h2>
+    <pre><code>rtk rg -n "handler_chat_completions|chat_completions" src/http/service/openai.rs
+rtk rg -n "Operator<|OpenAIPreprocessor|gather_tokens" src/preprocessor.rs
+rtk rg -n "FindBestMatchOutcome|find_best_match|Backpressure" src/kv_router.rs
+rtk cargo test -p dynamo-llm preprocessor
+rtk cargo test -p dynamo-llm http_service</code></pre>
+
+    <h2>6. Code Pointers</h2>
+    <ul>
+      <li><code>src/http/service/openai.rs:2730</code> starts a large HTTP service unit test module.</li>
+      <li><code>src/preprocessor.rs:2665</code> starts preprocessor helper tests.</li>
+      <li><code>src/backend.rs:711</code> starts backend tests.</li>
+      <li><code>tests/http-service.rs:42</code> defines a simple stub engine for service tests.</li>
+      <li><code>tests/http-service.rs:98</code> defines a long-running engine for cancellation behavior.</li>
+      <li><code>tests/test_streaming_usage.rs:205</code> begins streaming usage integration tests.</li>
+      <li><code>tests/tool_choice.rs:143</code> begins tool-choice behavior tests.</li>
+      <li><code>tests/openai_completions.rs:51</code> shows snapshot-based request shape checks.</li>
+    </ul>
+
+    <section>
+      <h2>Checkpoint</h2>
+      <ol>
+        <li>If you change how chat streaming emits usage, which tests would you inspect first?</li>
+        <li>If a snapshot changes unexpectedly, what question should you answer before accepting it?</li>
+      </ol>
+    </section>
+  </main>
+</body>
+</html>

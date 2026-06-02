@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lesson 06: KV Routing And Disaggregation</title>
+  <style>
+    body{margin:0;background:#f7f8fb;color:#172033;font:16px/1.58 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:920px;margin:0 auto;padding:42px 24px 64px}.box,section{border:1px solid #dbe2ec;background:#fff;border-radius:8px;padding:18px 20px;margin:18px 0}.goal{background:#eef8f1;border-color:#9ad1aa}a{color:#0b6bcb;font-weight:650}h1{margin:18px 0 8px;font-size:2rem;line-height:1.18}h2{margin-top:34px;font-size:1.25rem}.meta{color:#5f6c7b}pre{overflow:auto;background:#eef2f7;padding:16px;border-radius:8px;border:1px solid #dbe2ec}code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em}p code,li code{background:#eef2f7;border-radius:5px;padding:.08rem .3rem}li{margin:10px 0}@media (prefers-color-scheme:dark){body{background:#101419;color:#edf2f7}.box,section{background:#171c23;border-color:#2b3542}.goal{background:#13231a;border-color:#34764a}.meta{color:#a8b3c1}pre,p code,li code{background:#222b36}a{color:#7ab7ff}}
+  </style>
+</head>
+<body>
+  <main>
+    <a href="index.html">Back to lessons</a>
+    <h1>Lesson 06: KV Routing And Disaggregation</h1>
+    <p class="meta">Estimated time: 15 minutes</p>
+    <section class="goal"><strong>Goal:</strong> Learn the cache-aware routing path that picks a worker or applies backpressure for prefill/decode serving.</section>
+
+    <h2>1. What KV Routing Optimizes</h2>
+    <p>LLM serving gets faster when a request lands on a worker that already has useful KV cache blocks. The KV router hashes request tokens into blocks, asks an indexer which workers have overlapping blocks, optionally asks a shared cache, then lets a scheduler choose the best worker under policy, load, constraints, and backpressure.</p>
+
+    <h2>2. The Routing Result</h2>
+    <p>The central result is <code>FindBestMatchOutcome</code>: either the request is routed to a worker with overlap/cached-token details, or the router returns backpressure with queue information. This is a nice example of the crate preferring explicit operational states over hidden fallthrough.</p>
+    <pre><code>tokens
+  -> block hashes
+  -> tiered indexer matches
+  -> shared cache hits
+  -> scheduler
+  -> Routed(worker, overlap) or Backpressure(reason)</code></pre>
+
+    <h2>3. Scheduler And Sequence Tracking</h2>
+    <p><code>KvScheduler</code> wraps the lower-level scheduler from <code>dynamo-kv-router</code>. It starts sequence tracking for workers, subscribes to queue metrics, registers workers, schedules requests, and updates pending counts after prefill completion or free.</p>
+
+    <h2>4. Disaggregation Hooks</h2>
+    <p>Disaggregated serving separates prefill and decode concerns. The discovery layer has activation rendezvous for prefill routers, worker sets can be prefill-only, and routing configuration can enforce disaggregated readiness. KV routing is the bridge that uses prefill/decode state to place work intelligently.</p>
+
+    <h2>5. Code Pointers</h2>
+    <ul>
+      <li><code>src/entrypoint.rs:44</code> defines <code>RouterConfig</code>, including router mode, KV config, load threshold, and disaggregation enforcement.</li>
+      <li><code>src/kv_router.rs:72</code> defines <code>FindBestMatchOutcome</code>.</li>
+      <li><code>src/kv_router.rs:153</code> weights cache hits by storage tier.</li>
+      <li><code>src/kv_router.rs:557</code> begins <code>find_best_match_details</code>.</li>
+      <li><code>src/kv_router.rs:584</code> computes block hashes.</li>
+      <li><code>src/kv_router.rs:600</code> queries indexer and shared cache.</li>
+      <li><code>src/kv_router.rs:658</code> calls the scheduler.</li>
+      <li><code>src/kv_router.rs:681</code> maps scheduler backpressure to a routing outcome.</li>
+      <li><code>src/kv_router/scheduler.rs:32</code> defines <code>KvScheduler</code>.</li>
+      <li><code>src/kv_router/scheduler.rs:46</code> starts the scheduler and queue metrics loop.</li>
+      <li><code>src/kv_router/scheduler.rs:139</code> schedules a request.</li>
+    </ul>
+
+    <section>
+      <h2>Checkpoint</h2>
+      <ol>
+        <li>What information does the router need before it can ask the scheduler for a worker?</li>
+        <li>Why is backpressure a routing outcome rather than just an internal error?</li>
+      </ol>
+    </section>
+  </main>
+</body>
+</html>

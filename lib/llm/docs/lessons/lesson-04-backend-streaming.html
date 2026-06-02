@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lesson 04: Backend Streaming</title>
+  <style>
+    body{margin:0;background:#f7f8fb;color:#172033;font:16px/1.58 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:920px;margin:0 auto;padding:42px 24px 64px}.box,section{border:1px solid #dbe2ec;background:#fff;border-radius:8px;padding:18px 20px;margin:18px 0}.goal{background:#eef8f1;border-color:#9ad1aa}a{color:#0b6bcb;font-weight:650}h1{margin:18px 0 8px;font-size:2rem;line-height:1.18}h2{margin-top:34px;font-size:1.25rem}.meta{color:#5f6c7b}pre{overflow:auto;background:#eef2f7;padding:16px;border-radius:8px;border:1px solid #dbe2ec}code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em}p code,li code{background:#eef2f7;border-radius:5px;padding:.08rem .3rem}li{margin:10px 0}@media (prefers-color-scheme:dark){body{background:#101419;color:#edf2f7}.box,section{background:#171c23;border-color:#2b3542}.goal{background:#13231a;border-color:#34764a}.meta{color:#a8b3c1}pre,p code,li code{background:#222b36}a{color:#7ab7ff}}
+  </style>
+</head>
+<body>
+  <main>
+    <a href="index.html">Back to lessons</a>
+    <h1>Lesson 04: Backend Streaming</h1>
+    <p class="meta">Estimated time: 15 minutes</p>
+    <section class="goal"><strong>Goal:</strong> See how backend output is decoded, stopped, and shaped before the preprocessor converts it back to public protocol chunks.</section>
+
+    <h2>1. Backend Is A Wrapper Around Execution</h2>
+    <p>The backend docs describe two pieces: <code>ExecutionContext</code> drives the actual forward pass, while <code>Backend</code> manages decoding and stream processing around it. That means a backend can accept token-level engine output while still presenting text and finish reasons to the frontend.</p>
+
+    <h2>2. Decoder State</h2>
+    <p><code>DecoderUnfoldState</code> holds the downstream stream, one decoder per choice, a set of finished choices, tokenizer state, and validation mode. The per-choice decoder detail matters for <code>n &gt; 1</code>: interleaved choices must not share incremental tokenizer state.</p>
+    <pre><code>LLMEngineOutput token IDs
+  -> choice-specific Decoder
+  -> text delta + token metadata
+  -> finish_reason / stop_reason
+  -> BackendOutput</code></pre>
+
+    <h2>3. The Stream Loop</h2>
+    <p>The backend uses <code>stream::unfold</code>. Events pass through unchanged. Data chunks that already contain text can pass through unless validation is enabled. Token-only chunks are decoded, checked for stop triggers, and rewritten with text, tokens, finish reason, and optional stop reason.</p>
+    <p>When all expected choices have locally finished, backend stops upstream generation through the stream context. That is a key cancellation and cost-control hook.</p>
+
+    <h2>4. Stop Reasons Are Carefully Split</h2>
+    <p>System EOS and user-requested stops both become a stop finish reason, but only user-provided stop strings or stop token IDs become public <code>stop_reason</code>. This preserves OpenAI-style behavior while still letting local decoding terminate generation.</p>
+
+    <h2>5. Code Pointers</h2>
+    <ul>
+      <li><code>src/backend.rs:4</code> explains backend ownership.</li>
+      <li><code>src/backend.rs:52</code> defines execution stream aliases.</li>
+      <li><code>src/backend.rs:65</code> defines decoder unfold state.</li>
+      <li><code>src/backend.rs:90</code> derives decoder params from a preprocessed request.</li>
+      <li><code>src/backend.rs:132</code> creates one decoder per expected choice.</li>
+      <li><code>src/backend.rs:167</code> implements the backend operator.</li>
+      <li><code>src/backend.rs:188</code> starts the stream unfold loop.</li>
+      <li><code>src/backend.rs:234</code> decodes emitted token IDs.</li>
+      <li><code>src/backend.rs:259</code> maps stop triggers into finish and stop reasons.</li>
+      <li><code>src/backend.rs:289</code> stops upstream generation once all choices finish.</li>
+    </ul>
+
+    <section>
+      <h2>Checkpoint</h2>
+      <ol>
+        <li>Why does the backend keep separate decoders for each choice index?</li>
+        <li>What is the difference between <code>finish_reason</code> and <code>stop_reason</code> in this layer?</li>
+      </ol>
+    </section>
+  </main>
+</body>
+</html>

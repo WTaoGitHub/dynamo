@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lesson 03: Preprocessing</title>
+  <style>
+    body{margin:0;background:#f7f8fb;color:#172033;font:16px/1.58 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:920px;margin:0 auto;padding:42px 24px 64px}.box,section{border:1px solid #dbe2ec;background:#fff;border-radius:8px;padding:18px 20px;margin:18px 0}.goal{background:#eef8f1;border-color:#9ad1aa}a{color:#0b6bcb;font-weight:650}h1{margin:18px 0 8px;font-size:2rem;line-height:1.18}h2{margin-top:34px;font-size:1.25rem}.meta{color:#5f6c7b}pre{overflow:auto;background:#eef2f7;padding:16px;border-radius:8px;border:1px solid #dbe2ec}code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em}p code,li code{background:#eef2f7;border-radius:5px;padding:.08rem .3rem}li{margin:10px 0}@media (prefers-color-scheme:dark){body{background:#101419;color:#edf2f7}.box,section{background:#171c23;border-color:#2b3542}.goal{background:#13231a;border-color:#34764a}.meta{color:#a8b3c1}pre,p code,li code{background:#222b36}a{color:#7ab7ff}}
+  </style>
+</head>
+<body>
+  <main>
+    <a href="index.html">Back to lessons</a>
+    <h1>Lesson 03: Preprocessing</h1>
+    <p class="meta">Estimated time: 15 minutes</p>
+    <section class="goal"><strong>Goal:</strong> Understand how OpenAI-style input becomes the common internal request consumed by backend and routing stages.</section>
+
+    <h2>1. The Preprocessor's Job</h2>
+    <p>The file header says the preprocessor translates ingress messages, applies model defaults, applies prompt templates, and tokenizes. In practice, <code>OpenAIPreprocessor</code> owns the model card-derived formatter, tokenizer, runtime config, LoRA name, media loader, context length, and optional multimodal routing helpers.</p>
+
+    <h2>2. Chat Flow</h2>
+    <p>The chat operator receives <code>NvCreateChatCompletionRequest</code> and returns a stream of OpenAI chat response chunks. Internally it always forces <code>stream=true</code>, creates a response generator and tracker, calls <code>preprocess_request</code>, attaches timing/tracing state, forwards a <code>PreprocessedRequest</code> to the next engine, then turns backend output back into chat chunks.</p>
+    <pre><code>NvCreateChatCompletionRequest
+  -> preprocess_request
+  -> PreprocessedRequest
+  -> next.generate(...)
+  -> transform_postprocessor_stream
+  -> postprocessor_parsing_stream
+  -> NvCreateChatCompletionStreamResponse</code></pre>
+
+    <h2>3. Tokens, Annotations, And Media</h2>
+    <p><code>gather_tokens</code> chooses between caller-provided tokens and tokenizer output. If the request asked for annotations, it can attach formatted prompt or token IDs to the response stream. Multimodal paths gather media payloads and, under the <code>lightseek-mm</code> feature, can derive image dimensions and per-image token accounting for better routing.</p>
+    <p>The design pattern is important: preprocessing builds one common internal request, but it preserves side-channel information as annotations, routing hints, metrics, or trace state.</p>
+
+    <h2>4. Completion And Embedding Variants</h2>
+    <p>Completions follow the same operator shape as chat, but skip chat-specific parsing. Embeddings use a separate <code>PreprocessedEmbeddingRequest</code> path because embedding output is not token-by-token text generation.</p>
+
+    <h2>5. Code Pointers</h2>
+    <ul>
+      <li><code>src/preprocessor.rs:4</code> lists the conceptual preprocessing stages.</li>
+      <li><code>src/preprocessor.rs:209</code> defines <code>OpenAIPreprocessor</code> and its key fields.</li>
+      <li><code>src/preprocessor.rs:242</code> constructs the preprocessor from a <code>ModelDeploymentCard</code>.</li>
+      <li><code>src/preprocessor.rs:1278</code> begins <code>gather_tokens</code>.</li>
+      <li><code>src/preprocessor.rs:1335</code> uses precomputed token data when available.</li>
+      <li><code>src/preprocessor.rs:2351</code> implements the chat operator.</li>
+      <li><code>src/preprocessor.rs:2427</code> forwards the common request to the next operator.</li>
+      <li><code>src/preprocessor.rs:2490</code> implements the completions operator.</li>
+      <li><code>src/preprocessor.rs:2611</code> implements the embeddings operator.</li>
+    </ul>
+
+    <section>
+      <h2>Checkpoint</h2>
+      <ol>
+        <li>What is the difference between request data that goes into <code>PreprocessedRequest</code> and request data that becomes annotations?</li>
+        <li>Why does the preprocessor need both a formatter and a tokenizer?</li>
+      </ol>
+    </section>
+  </main>
+</body>
+</html>

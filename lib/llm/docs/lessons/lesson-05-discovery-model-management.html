@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lesson 05: Discovery And Model Management</title>
+  <style>
+    body{margin:0;background:#f7f8fb;color:#172033;font:16px/1.58 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:920px;margin:0 auto;padding:42px 24px 64px}.box,section{border:1px solid #dbe2ec;background:#fff;border-radius:8px;padding:18px 20px;margin:18px 0}.goal{background:#eef8f1;border-color:#9ad1aa}a{color:#0b6bcb;font-weight:650}h1{margin:18px 0 8px;font-size:2rem;line-height:1.18}h2{margin-top:34px;font-size:1.25rem}.meta{color:#5f6c7b}pre{overflow:auto;background:#eef2f7;padding:16px;border-radius:8px;border:1px solid #dbe2ec}code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em}p code,li code{background:#eef2f7;border-radius:5px;padding:.08rem .3rem}li{margin:10px 0}@media (prefers-color-scheme:dark){body{background:#101419;color:#edf2f7}.box,section{background:#171c23;border-color:#2b3542}.goal{background:#13231a;border-color:#34764a}.meta{color:#a8b3c1}pre,p code,li code{background:#222b36}a{color:#7ab7ff}}
+  </style>
+</head>
+<body>
+  <main>
+    <a href="index.html">Back to lessons</a>
+    <h1>Lesson 05: Discovery And Model Management</h1>
+    <p class="meta">Estimated time: 15 minutes</p>
+    <section class="goal"><strong>Goal:</strong> Understand how a model name maps to one or more worker topologies and how requests find the right engine.</section>
+
+    <h2>1. The Hierarchy</h2>
+    <p>The model manager stores named models. A model stores worker sets. A worker set owns engines and routing objects for one namespace/configuration. This is the core hierarchy to remember:</p>
+    <pre><code>ModelManager
+  -> Model name
+      -> WorkerSet namespace/configuration
+          -> chat/completions/embeddings/etc engines
+          -> optional KV router
+          -> optional prefill router
+          -> worker monitor</code></pre>
+
+    <h2>2. Why Worker Sets Exist</h2>
+    <p>A model can be served by more than one deployment namespace. Each worker set has its own model deployment card checksum, engines, worker count watcher, parsing options, and readiness state. This lets one logical model name survive rolling changes and disaggregated topologies.</p>
+
+    <h2>3. Readiness Is Topology-Aware</h2>
+    <p>A model is not simply ready because a name exists. Readiness checks namespaces, present worker types, and each worker set's declared needs. If a worker set has a prefill router and that router cannot serve requests, the worker set can hide the model from <code>/v1/models</code> and reject traffic.</p>
+
+    <h2>4. Engine Lookup</h2>
+    <p>The HTTP handler asks the manager for a chat engine and parsing options. Under the hood, the model selects a suitable worker set, returns its engine, and pairs it with parser configuration from the same deployment card. If the engine exists but no worker set can serve, callers get <code>ModelUnavailable</code>; if the engine does not exist, they get <code>ModelNotFound</code>.</p>
+
+    <h2>5. Code Pointers</h2>
+    <ul>
+      <li><code>src/discovery/model_manager.rs:80</code> summarizes the central manager.</li>
+      <li><code>src/discovery/model_manager.rs:86</code> stores models, cards, prefill activators, and runtime config watchers.</li>
+      <li><code>src/discovery/model_manager.rs:118</code> gets or creates a named model.</li>
+      <li><code>src/discovery/model_manager.rs:145</code> adds a worker set.</li>
+      <li><code>src/discovery/model.rs:30</code> defines a named model backed by worker sets.</li>
+      <li><code>src/discovery/model.rs:168</code> starts topology readiness notes.</li>
+      <li><code>src/discovery/model.rs:227</code> checks whether workers in a namespace are ready.</li>
+      <li><code>src/discovery/model.rs:276</code> decides whether a model should be visible.</li>
+      <li><code>src/discovery/model.rs:353</code> returns chat engine plus parsing options from one worker set.</li>
+      <li><code>src/discovery/worker_set.rs:29</code> defines the worker set and its owned engines.</li>
+    </ul>
+
+    <section>
+      <h2>Checkpoint</h2>
+      <ol>
+        <li>Why does <code>Model</code> contain worker sets instead of directly containing one chat engine?</li>
+        <li>When should callers see unavailable instead of not found?</li>
+      </ol>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dynamo LLM Lessons</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fb;
+      --panel: #ffffff;
+      --text: #172033;
+      --muted: #5f6c7b;
+      --line: #dbe2ec;
+      --accent: #0b6bcb;
+      --ready: #246b39;
+      --next: #8a5a00;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #101419;
+        --panel: #171c23;
+        --text: #edf2f7;
+        --muted: #a8b3c1;
+        --line: #2b3542;
+        --accent: #7ab7ff;
+        --ready: #7dd28b;
+        --next: #f0c36d;
+      }
+    }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 16px/1.55 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 48px 24px 64px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 2rem;
+      line-height: 1.2;
+    }
+    .subtitle {
+      margin: 0 0 32px;
+      color: var(--muted);
+    }
+    section {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 24px;
+      margin: 18px 0;
+    }
+    h2 {
+      margin-top: 0;
+      font-size: 1.2rem;
+    }
+    ol {
+      padding-left: 1.3rem;
+    }
+    li {
+      margin: 12px 0;
+    }
+    a {
+      color: var(--accent);
+      font-weight: 650;
+      text-decoration-thickness: 0.08em;
+      text-underline-offset: 0.16em;
+    }
+    .status {
+      display: inline-block;
+      min-width: 6.5rem;
+      margin-right: 0.45rem;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .next {
+      color: var(--next);
+    }
+    .ready {
+      color: var(--ready);
+    }
+    code {
+      background: color-mix(in srgb, var(--line) 45%, transparent);
+      border-radius: 5px;
+      padding: 0.08rem 0.3rem;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Dynamo LLM Lessons</h1>
+    <p class="subtitle">A guided path through <code>lib/llm</code>, from the public API down to routing, preprocessing, backend streaming, and KV-aware serving.</p>
+
+    <section>
+      <h2>How To Use This</h2>
+      <p>Each lesson is meant to fit in about 15 minutes. Read the page, skim the code pointers, then answer the checkpoint question in chat. We will mark lessons complete as we go.</p>
+    </section>
+
+    <section>
+      <h2>Lesson Checklist</h2>
+      <ol>
+        <li><span class="status ready">Complete</span><a href="lesson-01-big-picture.html">Big Picture</a>: what this crate owns and how the major modules fit together.</li>
+        <li><span class="status ready">Complete</span><a href="lesson-02-request-lifecycle.html">Request Lifecycle</a>: how a chat request enters over HTTP and becomes a stream.</li>
+        <li><span class="status next">Next</span><a href="lesson-03-preprocessing.html">Preprocessing</a>: prompt formatting, tokenization, multimodal data, routing hints, and annotations.</li>
+        <li><span class="status ready">Ready</span><a href="lesson-04-backend-streaming.html">Backend Streaming</a>: execution context, token decoding, stop handling, usage, and response shaping.</li>
+        <li><span class="status ready">Ready</span><a href="lesson-05-discovery-model-management.html">Discovery And Model Management</a>: model cards, worker sets, readiness, and dynamic engines.</li>
+        <li><span class="status ready">Ready</span><a href="lesson-06-kv-routing-disaggregation.html">KV Routing And Disaggregation</a>: cache-aware prefill/decode routing and worker selection.</li>
+        <li><span class="status ready">Ready</span><a href="lesson-07-tests-change-navigation.html">Tests And Change Navigation</a>: where behavior is locked down and how to find the right test first.</li>
+      </ol>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lesson 01: Big Picture</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f8fb;
+      --panel: #ffffff;
+      --text: #172033;
+      --muted: #5f6c7b;
+      --line: #dbe2ec;
+      --accent: #0b6bcb;
+      --code: #111827;
+      --code-bg: #eef2f7;
+      --goal: #eef8f1;
+      --goal-line: #9ad1aa;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #101419;
+        --panel: #171c23;
+        --text: #edf2f7;
+        --muted: #a8b3c1;
+        --line: #2b3542;
+        --accent: #7ab7ff;
+        --code: #e8edf3;
+        --code-bg: #222b36;
+        --goal: #13231a;
+        --goal-line: #34764a;
+      }
+    }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 16px/1.58 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 42px 24px 64px;
+    }
+    a {
+      color: var(--accent);
+      font-weight: 650;
+      text-decoration-thickness: 0.08em;
+      text-underline-offset: 0.16em;
+    }
+    h1 {
+      margin: 18px 0 8px;
+      font-size: 2rem;
+      line-height: 1.18;
+    }
+    h2 {
+      margin-top: 34px;
+      font-size: 1.25rem;
+    }
+    .meta {
+      color: var(--muted);
+      margin-bottom: 28px;
+    }
+    .box {
+      border: 1px solid var(--line);
+      background: var(--panel);
+      border-radius: 8px;
+      padding: 18px 20px;
+      margin: 18px 0;
+    }
+    .goal {
+      background: var(--goal);
+      border-color: var(--goal-line);
+    }
+    pre {
+      overflow-x: auto;
+      background: var(--code-bg);
+      color: var(--code);
+      padding: 16px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.92em;
+    }
+    p code, li code {
+      background: color-mix(in srgb, var(--line) 45%, transparent);
+      border-radius: 5px;
+      padding: 0.08rem 0.3rem;
+    }
+    ul, ol {
+      padding-left: 1.35rem;
+    }
+    li {
+      margin: 10px 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 14px 0;
+      background: var(--panel);
+    }
+    th, td {
+      border: 1px solid var(--line);
+      padding: 10px 12px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <a href="index.html">Back to lessons</a>
+    <h1>Lesson 01: Big Picture</h1>
+    <p class="meta">Estimated time: 15 minutes</p>
+
+    <section class="box goal">
+      <strong>Goal:</strong> Build a mental map of what <code>dynamo-llm</code> owns, where requests enter, and which modules to inspect first when changing behavior.
+    </section>
+
+    <h2>1. What This Crate Is</h2>
+    <p><code>dynamo-llm</code> is the LLM-facing Rust library inside Dynamo. Its crate docs say it provides traits and types for building distributed LLM inference solutions. Practically, it is the layer that connects external API protocols, model discovery, request preprocessing, routing, execution backends, and streamed responses.</p>
+    <p>The public module list in <code>src/lib.rs</code> is a good table of contents: <code>http</code>, <code>grpc</code>, <code>protocols</code>, <code>preprocessor</code>, <code>backend</code>, <code>discovery</code>, <code>kv_router</code>, <code>block_manager</code>, <code>model_card</code>, <code>local_model</code>, <code>lora</code>, and observability modules such as <code>perf</code>, <code>telemetry</code>, <code>audit</code>, and <code>recorder</code>.</p>
+
+    <h2>2. The Main Mental Model</h2>
+    <pre><code>client request
+  -> HTTP/gRPC service
+  -> model lookup and engine selection
+  -> OpenAI preprocessor
+  -> optional KV-aware routing
+  -> execution context / worker engine
+  -> backend decoding and post-processing
+  -> OpenAI-compatible streaming or unary response</code></pre>
+    <p>The important thing: most of the code is stream-shaped. Even non-streaming HTTP requests are usually sent through an internal streaming path, then folded into one final response at the edge.</p>
+
+    <h2>3. The Big Modules</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Module</th>
+          <th>What To Think</th>
+          <th>First File</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>protocols</code></td>
+          <td>Public and internal message shapes, SSE conversion, content extraction.</td>
+          <td><code>src/protocols.rs</code></td>
+        </tr>
+        <tr>
+          <td><code>http</code></td>
+          <td>OpenAI-compatible HTTP endpoints, validation, streaming SSE, unary aggregation.</td>
+          <td><code>src/http/service/openai.rs</code></td>
+        </tr>
+        <tr>
+          <td><code>entrypoint</code></td>
+          <td>How runners describe local, token-level, or dynamically discovered engines.</td>
+          <td><code>src/entrypoint.rs</code></td>
+        </tr>
+        <tr>
+          <td><code>preprocessor</code></td>
+          <td>Request translation: defaults, chat template formatting, media handling, tokenization, routing hints.</td>
+          <td><code>src/preprocessor.rs</code></td>
+        </tr>
+        <tr>
+          <td><code>backend</code></td>
+          <td>The final pipeline operator around execution: decoding token IDs, stop handling, finish reasons, usage metrics.</td>
+          <td><code>src/backend.rs</code></td>
+        </tr>
+        <tr>
+          <td><code>discovery</code></td>
+          <td>Model cards, worker sets, dynamic worker registration, model readiness.</td>
+          <td><code>src/discovery/model_manager.rs</code></td>
+        </tr>
+        <tr>
+          <td><code>kv_router</code></td>
+          <td>Cache-aware routing, prefill/decode paths, worker overlap scoring, backpressure.</td>
+          <td><code>src/kv_router.rs</code></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>4. Public Shape In A Few Snippets</h2>
+    <p>The crate root exposes the major subsystems directly:</p>
+    <pre><code>pub mod backend;
+pub mod discovery;
+pub mod entrypoint;
+pub mod grpc;
+pub mod http;
+pub mod kv_router;
+pub mod preprocessor;
+pub mod protocols;</code></pre>
+    <p>The entrypoint layer describes three broad engine modes:</p>
+    <pre><code>Dynamic        // remote engines discovered through runtime/discovery
+InProcessText  // local text engine handles formatting/tokenization itself
+InProcessTokens // local token engine expects pre/post processors around it</code></pre>
+    <p>The backend wraps a downstream execution context and turns engine outputs into frontend-ready backend outputs:</p>
+    <pre><code>ExecutionContext =
+  ServerStreamingEngine&lt;PreprocessedRequest, Annotated&lt;LLMEngineOutput&gt;&gt;</code></pre>
+
+    <h2>5. Code Pointers</h2>
+    <ul>
+      <li><code>src/lib.rs:4</code> says the crate purpose; <code>src/lib.rs:9</code> starts the public module list.</li>
+      <li><code>src/entrypoint.rs:4</code> explains runner construction; <code>src/entrypoint.rs:44</code> defines router config; <code>src/entrypoint.rs:74</code> defines engine modes.</li>
+      <li><code>src/protocols.rs:4</code> explains public/internal protocols; <code>src/protocols.rs:41</code> converts SSE messages into <code>Annotated</code> responses.</li>
+      <li><code>src/http/service/openai.rs:935</code> receives chat completion HTTP requests; <code>src/http/service/openai.rs:1258</code> handles the main chat completion flow.</li>
+      <li><code>src/preprocessor.rs:4</code> lists the preprocessing stages; <code>src/preprocessor.rs:209</code> defines <code>OpenAIPreprocessor</code>; <code>src/preprocessor.rs:2351</code> shows it as a pipeline operator.</li>
+      <li><code>src/backend.rs:4</code> explains backend ownership; <code>src/backend.rs:52</code> defines execution stream aliases; <code>src/backend.rs:167</code> starts the backend operator implementation.</li>
+      <li><code>src/discovery/model_manager.rs:80</code> summarizes the model manager hierarchy.</li>
+      <li><code>src/kv_router.rs:72</code> shows the core routing outcome: routed worker or backpressure.</li>
+    </ul>
+
+    <section class="box">
+      <h2>Checkpoint</h2>
+      <ol>
+        <li>In your own words, what job does <code>dynamo-llm</code> do between an OpenAI-style request and an execution worker?</li>
+        <li>Which two modules would you inspect first if a chat completion response has the wrong text shape?</li>
+        <li>Why does it matter that non-streaming requests still travel through an internal streaming path?</li>
+      </ol>
+    </section>
+  </main>
+</body>
+</html>

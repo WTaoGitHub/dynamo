@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lesson 02: Request Lifecycle</title>
+  <style>
+    body{margin:0;background:#f7f8fb;color:#172033;font:16px/1.58 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:920px;margin:0 auto;padding:42px 24px 64px}.box,section{border:1px solid #dbe2ec;background:#fff;border-radius:8px;padding:18px 20px;margin:18px 0}.goal{background:#eef8f1;border-color:#9ad1aa}a{color:#0b6bcb;font-weight:650}h1{margin:18px 0 8px;font-size:2rem;line-height:1.18}h2{margin-top:34px;font-size:1.25rem}.meta{color:#5f6c7b}pre{overflow:auto;background:#eef2f7;padding:16px;border-radius:8px;border:1px solid #dbe2ec}code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em}p code,li code{background:#eef2f7;border-radius:5px;padding:.08rem .3rem}li{margin:10px 0}@media (prefers-color-scheme:dark){body{background:#101419;color:#edf2f7}.box,section{background:#171c23;border-color:#2b3542}.goal{background:#13231a;border-color:#34764a}.meta{color:#a8b3c1}pre,p code,li code{background:#222b36}a{color:#7ab7ff}}
+  </style>
+</head>
+<body>
+  <main>
+    <a href="index.html">Back to lessons</a>
+    <h1>Lesson 02: Request Lifecycle</h1>
+    <p class="meta">Estimated time: 15 minutes</p>
+    <section class="goal"><strong>Goal:</strong> Follow a chat completion from HTTP handler to engine stream and back to either SSE or one JSON response.</section>
+
+    <h2>1. The Entry Point</h2>
+    <p>For OpenAI chat completions, start in <code>src/http/service/openai.rs</code>. The route is registered near <code>chat_completions_router</code>, then requests land in <code>handler_chat_completions</code>. That handler checks readiness, applies header routing overrides, creates a request context, wires cancellation monitoring, and spawns the actual request task.</p>
+    <pre><code>handler_chat_completions
+  -> check_ready
+  -> apply_header_routing_overrides
+  -> Context::with_id
+  -> create_connection_monitor
+  -> chat_completions(...)</code></pre>
+
+    <h2>2. The Main Handler</h2>
+    <p><code>chat_completions</code> is where policy happens. It applies request templates, creates metrics guards, validates unsupported and required fields, gets the model's chat engine, then calls <code>engine.generate(request)</code>.</p>
+    <p>A useful detail: the HTTP layer does not know whether the selected engine is local, dynamic, routed, or wrapped by preprocessors. It asks the model manager for an engine and treats the result as a streaming engine.</p>
+
+    <h2>3. Streaming And Unary Share The Same Spine</h2>
+    <p>Once the engine returns a stream, the handler branches on the client's requested mode. Streaming mode converts each annotated response into SSE events and watches for disconnects. Non-streaming mode first checks for backend errors, then folds the stream into a final <code>NvCreateChatCompletionResponse</code>.</p>
+    <pre><code>engine.generate(request).await?
+  -> if stream=true:
+       Annotated response -> SSE Event -> client
+  -> if stream=false:
+       Annotated stream -> aggregator -> JSON response</code></pre>
+    <p>This is why many response bugs affect both streaming and non-streaming behavior. The divergence usually happens late, at the HTTP boundary.</p>
+
+    <h2>4. Code Pointers</h2>
+    <ul>
+      <li><code>src/http/service/openai.rs:935</code> receives chat completion HTTP requests.</li>
+      <li><code>src/http/service/openai.rs:946</code> creates or reuses the request ID.</li>
+      <li><code>src/http/service/openai.rs:958</code> wires cancellation monitoring.</li>
+      <li><code>src/http/service/openai.rs:1258</code> begins the main chat completion flow.</li>
+      <li><code>src/http/service/openai.rs:1303</code> starts validation.</li>
+      <li><code>src/http/service/openai.rs:1335</code> asks the model manager for the engine and parsing options.</li>
+      <li><code>src/http/service/openai.rs:1351</code> calls <code>engine.generate</code>.</li>
+      <li><code>src/http/service/openai.rs:1385</code> handles streaming SSE.</li>
+      <li><code>src/http/service/openai.rs:1447</code> handles non-streaming aggregation.</li>
+    </ul>
+
+    <section>
+      <h2>Checkpoint</h2>
+      <ol>
+        <li>Where does request validation happen relative to engine lookup?</li>
+        <li>Why can a non-streaming request still expose bugs in stream processing?</li>
+      </ol>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,111 @@
+# .understandignore — patterns for files/dirs to exclude from analysis
+# Syntax: same as .gitignore (globs, # comments, ! negation, trailing / for dirs)
+# Lines below are suggestions — uncomment to activate.
+# Use ! prefix to force-include something excluded by defaults.
+#
+# Built-in defaults (always excluded unless negated):
+#   node_modules/, .git/, dist/, build/, obj/, *.lock, *.min.js, etc.
+#
+# --- From .gitignore (uncomment to exclude) ---
+
+.vs/
+.helix
+issues/
+plans/
+*rendered.Dockerfile
+[Bb]inlog/
+[Bb][Uu][Ii][Ll][Dd]/
+[Oo][Bb][Jj]/
+[Oo][Uu][Tt]/
+[Tt][Mm][Pp]/
+**/.idea
+**/.vscode/
+**/[Bb]inlog/
+**/[Dd]ebug/
+**/[Oo][Bb][Jj]/
+**/[Oo][Uu][Tt]/
+**/[Rr]elease/
+**/[Tt][Mm][Pp]/
+**/*.etcd
+.markdownlint.json
+CMakeCache.txt
+*.binlog
+*.[Dd][Ll][Ll]
+*.[Ll][Ii][Bb]
+*.[Ss][Ll][Nn]
+.*.[Ss][Ww][Pp]
+*.[Tt][Ee][Mm][Pp]
+*.[Tt][Mm][Pp]
+*.[Uu][Ss][Ee][Rr]
+*.vcxproj
+*.vcxproj.filters
+*_pb2.py
+*_pb2.pyi
+!docs/assets/**/*.svg
+*pytest_report.md
+*pytest_report.xml
+*.shakespeare.txt
+test_determinism_*/
+**/__pycache__
+**/venv
+**/.venv
+*.cache
+*generated.json
+workflow_params_*.json
+hf_downloads/
+logs/
+tensorrtllm_models/
+tensorrtllm_checkpoints/
+tensorrtllm_engines/
+api_server_models/
+server/
+!lib/gpu_memory_service/server/
+*.new
+lib/llm/tests/data/sample-models/models--meta-llama--Llama-3.1-70B-Instruct/
+**/*backups*
+debug/
+llm_engine.h
+.venv-docs/
+.ruff_cache/
+.mypy_cache/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info
+components/**/_version.py
+*.tgz
+Chart.lock
+generated-values.yaml
+.build/
+**/.devcontainer/.env
+TensorRT-LLM
+/core
+core.*
+/.cursor/instructions.md
+/.cursor/instructions.md.bak
+/.cursor
+/.claude/*
+!/.claude/skills
+/.agents/*
+!/.agents/skills/
+/CLAUDE.md
+/CLAUDE.md.bak
+worklogs/
+benchmarks/results
+profiling_results*
+.envrc
+*.a
+.DS_Store
+**/.DS_Store
+
+# --- Detected directories (uncomment to exclude) ---
+
+tests/
+docs/
+examples/
+
+# --- Test file patterns (uncomment to exclude) ---
+
+# *.test.*
+# *.spec.*
+# *.snap
